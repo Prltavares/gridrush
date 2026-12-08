@@ -20,6 +20,7 @@ export interface VehiclePhysicsState {
   nitro: number;
   boosting: boolean;
   turboTime: number;
+  peelOutTime: number;
   charge: number;
   drifting: boolean;
   shield: number;
@@ -96,7 +97,7 @@ export class PhysicsEngine {
         lane: slot % 2 === 0 ? -1.65 : 1.65, speed: 0, sideways: 0, heading: 0,
         steer: 0, height: 0, verticalSpeed: 0, airborne: false, airborneTime: 0,
         surface: "asphalt", velocity: new THREE.Vector3(), nitro: 0.58,
-        boosting: false, turboTime: 0, charge: 0, drifting: false, shield: 0,
+        boosting: false, turboTime: 0, peelOutTime: 0, charge: 0, drifting: false, shield: 0,
         spin: 0, rescue: 0, rings: 0, lap: 1, laps: [], lapStart: 0,
         finishTime: null, checkpoint: 0, recoveryDistance: distance,
         item: null, roulette: 0, previousItemButton: false, wallCooldown: 0,
@@ -178,6 +179,7 @@ export class PhysicsEngine {
     r.shield = Math.max(0, r.shield - dt);
     r.spin = Math.max(0, r.spin - dt);
     r.turboTime = Math.max(0, r.turboTime - dt);
+    r.peelOutTime = Math.max(0, r.peelOutTime - dt);
     r.padCooldown = Math.max(0, r.padCooldown - dt);
     r.wallCooldown = Math.max(0, r.wallCooldown - dt);
     r.rampCooldown = Math.max(0, r.rampCooldown - dt);
@@ -192,7 +194,8 @@ export class PhysicsEngine {
     const frame = this.frameAt(r.t);
     const turn = this.curvature(r.t);
     const spinning = r.spin > 0;
-    const steer = spinning ? 0 : input.analog ?? Number(input.right) - Number(input.left);
+    // A +Z-facing kart sees the positive track cross-section on its left.
+    const steer = spinning ? 0 : input.analog ?? Number(input.left) - Number(input.right);
     r.steer = THREE.MathUtils.damp(r.steer, steer, input.drift ? 12 : 9, dt);
     const driftNow = input.drift && Math.abs(r.steer) > 0.13 && r.speed > 10 && !r.airborne && !spinning;
     const chargeRate = r.id === "steve" ? 1.25 : 1;
@@ -202,6 +205,7 @@ export class PhysicsEngine {
       const stage = Math.floor(r.charge);
       if (stage > 0 && !spinning) {
         r.turboTime = Math.max(r.turboTime, 0.35 + stage * 0.43);
+        if (stage === 3 && r.id === "sonic") r.peelOutTime = r.turboTime;
         this.events.push({ type: "turbo", id: r.id });
       }
       r.charge = 0;
@@ -217,7 +221,8 @@ export class PhysicsEngine {
     const offroad = Math.abs(r.lane) > frame.width + 0.12 && !r.airborne;
     r.surface = offroad ? "offroad" : "asphalt";
     const terrainFactor = offroad && r.id !== "knuckles" ? 0.48 + stats[4] * 0.038 : 1;
-    const nitroFactor = r.boosting ? 1.23 * (r.id === "sonic" ? 1.12 : 1) : 1;
+    const peelOut = r.id === "sonic" && (manualNitro || r.peelOutTime > 0);
+    const nitroFactor = r.boosting ? 1.23 * (peelOut ? 1.12 : 1) : 1;
     const gripFactor = driftNow && r.id !== "kick" ? 0.94 : 1;
     const limit = baseTopSpeed(r.id) * (1 + r.rings * 0.005) *
       nitroFactor * terrainFactor * gripFactor * (input.pace ?? 1);
@@ -293,7 +298,7 @@ export class PhysicsEngine {
       r.height += r.verticalSpeed * dt;
       if (r.height < -2.7 || (!missing && r.height < -0.8)) {
         r.rescue = 1.2; r.boosting = false; r.drifting = false; r.speed = 0;
-        r.charge = 0; r.turboTime = 0; r.spin = 0;
+        r.charge = 0; r.turboTime = 0; r.peelOutTime = 0; r.spin = 0;
         this.events.push({ type: "rescue", id: r.id });
       } else if (!missing && r.height <= floor && r.verticalSpeed <= 0) {
         if (r.airborneTime > 0.22) {
@@ -312,11 +317,13 @@ export class PhysicsEngine {
 
   private collect(r: RacerData) {
     if (r.height < -0.2 || r.height > 3.7) return;
-    if (r.padCooldown === 0 && this.course.pads.some(p =>
-      Math.abs(this.distanceSince(r.t, p.t)) < 2.4 && Math.abs(r.lane - p.lane) < 2.2)) {
+    const onPad = this.course.pads.some(p =>
+      Math.abs(this.distanceSince(r.t, p.t)) < 2.4 && Math.abs(r.lane - p.lane) < 2.2);
+    if (onPad) r.surface = "boost";
+    if (onPad && r.padCooldown === 0) {
       r.turboTime = Math.max(1, r.turboTime);
       r.nitro = Math.min(1, r.nitro + 0.08);
-      r.surface = "boost"; r.padCooldown = 0.6;
+      r.padCooldown = 0.6;
       this.events.push({ type: "turbo", id: r.id });
     }
     this.pick(r, "rings", this.ringTimers);
@@ -345,6 +352,7 @@ export class PhysicsEngine {
     const item = r.item;
     if (item === "turbo") {
       r.turboTime = 3; r.nitro = 1;
+      if (r.id === "sonic") r.peelOutTime = r.turboTime;
       r.speed = Math.max(r.speed, baseTopSpeed(r.id) * 1.22 * (r.id === "sonic" ? 1.12 : 1));
       this.events.push({ type: "turbo", id: r.id });
     } else if (item === "shield") {
@@ -369,11 +377,11 @@ export class PhysicsEngine {
 
   private checkProgress(r: RacerData, previous: number, elapsed: number, dt: number) {
     const marker = (r.checkpoint + 1) * this.course.length / checkpointCount;
-    if (r.distance < marker || previous >= marker || r.height < -0.1) return;
+    if (r.distance < marker || r.height < -0.1 || r.distance <= previous) return;
     r.checkpoint += 1;
     if (!this.floorMissing(r.t, 0, this.frameAt(r.t).width)) r.recoveryDistance = marker;
     if (r.checkpoint % checkpointCount !== 0) return;
-    const crossedAt = elapsed - dt + dt * (marker - previous) / Math.max(0.00001, r.distance - previous);
+    const crossedAt = elapsed - dt + dt * clamp((marker - previous) / (r.distance - previous), 0, 1);
     r.laps.push(crossedAt - r.lapStart);
     r.lapStart = crossedAt;
     if (r.checkpoint === 3 * checkpointCount) {
@@ -412,9 +420,11 @@ export class PhysicsEngine {
         const shield = a.shield > 0 || b.shield > 0;
         if (closing <= 0.5 && !shield) continue;
         const brute = Math.abs(nx) > 0.55 && (a.id === "knuckles" || b.id === "knuckles") ? 2 : 1;
-        const impulse = (1.65 * Math.max(0, closing) * brute + (shield ? 21 : 0)) / (1 / ma + 1 / mb);
+        const impulse = 1.65 * Math.max(0, closing) * brute / (1 / ma + 1 / mb);
         a.sideways -= nx * impulse / ma; b.sideways += nx * impulse / mb;
         a.speed -= nz * impulse / ma; b.speed += nz * impulse / mb;
+        if (a.shield > 0 && b.shield === 0) { b.sideways += nx * 13; b.speed += nz * 13; }
+        if (b.shield > 0 && a.shield === 0) { a.sideways -= nx * 13; a.speed -= nz * 13; }
         this.lastContact.set(key, time);
         this.events.push({ type: "impact", id: a.id }, { type: "impact", id: b.id });
       }

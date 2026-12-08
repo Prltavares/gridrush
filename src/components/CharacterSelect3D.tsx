@@ -95,7 +95,8 @@ function stage(scene:THREE.Scene) {
   const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
   upper.material.map=texture;
   function arc(radius:number,y:number,start:number,end:number,color:number,opacity:number) {
-    const data=Array.from({length:Math.ceil((end-start)*21)+1},(_,i,ptsCount=Math.ceil((end-start)*21))=>{
+    const ptsCount=Math.ceil((end-start)*21);
+    const data=Array.from({length:ptsCount+1},(_,i)=>{
       const a=start+(end-start)*i/ptsCount;return new THREE.Vector3(Math.sin(a)*radius,y,Math.cos(a)*radius);
     });
     const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(data),new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
@@ -137,7 +138,7 @@ export default function CharacterSelect3D({character}:{character:CharacterId}) {
     catch { return; }
     renderer.setClearColor(0,0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65));
-    renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+    renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.96;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const canvas=renderer.domElement;
     canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;';
@@ -146,14 +147,14 @@ export default function CharacterSelect3D({character}:{character:CharacterId}) {
     const camera=new THREE.PerspectiveCamera(28,1,0.1,40);
     const room=new RoomEnvironment();
     const generator=new THREE.PMREMGenerator(renderer);
-    const environment=generator.fromScene(room,0.045);
-    scene.environment=environment.texture;scene.environmentIntensity=0.77;
+    const environment=generator.fromScene(room,0.035,0.1,60,{size:64});
+    scene.environment=environment.texture;scene.environmentIntensity=0.62;
     room.dispose();generator.dispose();
-    const hemi=new THREE.HemisphereLight('#e6f1ff','#6b7589',1.7);scene.add(hemi);
-    const key=new THREE.DirectionalLight('#fff1df',3.1);key.position.set(-2.5,6,4);key.castShadow=true;
+    const hemi=new THREE.HemisphereLight('#e6f1ff','#555d78',1.22);scene.add(hemi);
+    const key=new THREE.DirectionalLight('#fff3e5',2.85);key.position.set(-2.5,6,4);key.castShadow=true;
     key.shadow.mapSize.set(512,512);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.bottom=-3;key.shadow.camera.top=3;key.shadow.normalBias=0.024;key.shadow.bias=-0.0005;scene.add(key);
-    const rim=new THREE.DirectionalLight('#649bff',3.4);rim.position.set(-4,2,-3);scene.add(rim);
-    const fill=new THREE.DirectionalLight('#c2f8ff',1.6);fill.position.set(4,3,-0.25);scene.add(fill);
+    const rim=new THREE.DirectionalLight('#4784ff',2.25);rim.position.set(-4,2,-3);scene.add(rim);
+    const fill=new THREE.DirectionalLight('#c2f8ff',0.85);fill.position.set(4,3,-0.25);scene.add(fill);
     const platform=stage(scene);
     const mount=new THREE.Group();scene.add(mount);
     const fallback=parent.firstElementChild as SVGElement | null;
@@ -167,11 +168,13 @@ export default function CharacterSelect3D({character}:{character:CharacterId}) {
       const w=parent.clientWidth,h=parent.clientHeight;
       if(!w||!h)return;
       const ratio=w/h;
-      const dist=Math.max(2.62,3.84/ratio)/(2*Math.tan(28*Math.PI/360));
-      const aim=new THREE.Vector3(0,0.78,0);
+      const dist=Math.max(3.12,4.08/ratio)/(2*Math.tan(28*Math.PI/360));
+      const aim=new THREE.Vector3(0,0.86,0);
       const dir=new THREE.Vector3(0.68,0.34,0.64).normalize();
       camera.position.copy(aim).addScaledVector(dir,dist);
-      camera.aspect=ratio;camera.lookAt(aim);camera.updateProjectionMatrix();
+      camera.aspect=ratio;camera.lookAt(aim);
+      camera.setViewOffset(w,h,-w*(ratio>1.6?0.07:0.035),-h*0.028,w,h);
+      camera.updateProjectionMatrix();
       renderer.setSize(w,h,false);
     };
     const observer=new ResizeObserver(resize);observer.observe(parent);resize();
