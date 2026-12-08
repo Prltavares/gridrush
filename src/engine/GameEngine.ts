@@ -6,6 +6,7 @@ import { buildCharacter, disposeModel } from "./CharacterBuilder";
 import { ParticleSystem } from "./ParticleSystem";
 import { PhysicsEngine, baseTopSpeed, neutralInput, type DriveInput, type RacerData } from "./PhysicsEngine";
 import { SoundEngine } from "./SoundEngine";
+import { GamepadInput } from "./GamepadInput";
 import { buildTrack } from "./TrackBuilder";
 import { createCourse, type Course } from "./trackData";
 
@@ -81,6 +82,7 @@ export class GameEngine {
   private readonly sound = new SoundEngine();
   private readonly resizeObserver: ResizeObserver;
   private readonly held = new Set<string>();
+  private readonly gamepad = new GamepadInput();
   private touch: DriveInput = neutralInput();
   private itemTap = false;
   private readonly bolts: Lightning[] = [];
@@ -113,6 +115,7 @@ export class GameEngine {
   constructor(
     private readonly host: HTMLElement, character: CharacterId, track: TrackId, private settings: Settings,
     private readonly onHUD: (hud: HUDState) => void, private readonly onFinish: (result: RaceResult[]) => void,
+    private readonly onPauseToggle?: () => void,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== "low", powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -250,6 +253,15 @@ export class GameEngine {
   private controls(): DriveInput {
     const input = { ...this.touch };
     for (const key of this.held) input[keys[key]] = true;
+    const pad = this.gamepad.state;
+    if (pad) {
+      if (!input.left && !input.right) input.analog = -pad.steer;
+      input.throttle = input.accelerate ? 1 : pad.throttle;
+      input.brakePressure = input.brake ? 1 : pad.brake;
+      input.drift ||= pad.drift;
+      input.nitro ||= pad.nitro;
+      input.item ||= pad.item;
+    }
     if (this.itemTap) { input.item = true; this.itemTap = false; }
     return input;
   }
@@ -452,7 +464,15 @@ export class GameEngine {
     this.animation = requestAnimationFrame(this.frame);
     const dt = Math.min(0.16, Math.max(0, this.lastFrame ? (stamp - this.lastFrame) / 1000 : 0));
     this.lastFrame = stamp;
-    if (this.paused || document.hidden || this.contextLost) return;
+    const pad = this.gamepad.poll();
+    if (document.hidden || this.contextLost) return;
+    if (pad?.pressed.has("pause") && this.player.finishTime === null) {
+      this.onPauseToggle?.();
+      return;
+    }
+    if (this.paused) return;
+    if (pad?.pressed.has("camera")) this.cycleCamera();
+    if (pad?.pressed.has("item")) this.itemTap = true;
     this.sceneTime += dt;
     if (this.player.finishTime !== null) {
       // Settle the remaining racers with the same fixed-step simulation and real lap clock.

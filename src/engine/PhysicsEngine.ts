@@ -48,6 +48,8 @@ export interface RacerData extends VehiclePhysicsState {
 
 export interface DriveInput extends InputState {
   analog?: number;
+  throttle?: number;
+  brakePressure?: number;
   pace?: number;
 }
 
@@ -227,10 +229,12 @@ export class PhysicsEngine {
     const limit = baseTopSpeed(r.id) * (1 + r.rings * 0.005) *
       nitroFactor * terrainFactor * gripFactor * (input.pace ?? 1);
     const acceleration = (9 + stats[1] * 1.1) * (1 - 0.55 * Math.max(0, r.speed) / limit);
-    if ((input.accelerate || r.boosting) && !spinning) r.speed += Math.max(0, acceleration) * dt;
+    const throttle = r.boosting ? 1 : input.throttle ?? Number(input.accelerate);
+    const brakePressure = input.brakePressure ?? Number(input.brake);
+    if (!spinning) r.speed += Math.max(0, acceleration) * throttle * dt;
     if (r.boosting) r.speed += 17 * dt;
-    if (input.brake && !spinning) r.speed -= (r.speed > 1 ? 31 : 8) * dt;
-    if (!input.accelerate && !input.brake && !r.boosting) {
+    if (!spinning) r.speed -= (r.speed > 1 ? 31 : 8) * brakePressure * dt;
+    if (throttle === 0 && brakePressure === 0) {
       r.speed = THREE.MathUtils.damp(r.speed, 0, 0.19, dt);
     }
     if (spinning) r.speed = THREE.MathUtils.damp(r.speed, 5, 1.2, dt);

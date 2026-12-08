@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
 import { ArrowRight, ArrowUpRight, Box, Check, ChevronLeft, ChevronRight, Flag, Gamepad2, Gauge, Keyboard, Layers3, LoaderCircle, Route, Settings2, UsersRound, Volume2, VolumeX, Zap } from 'lucide-react'
 import type { CharacterId, GameState, HUDState, RaceResult, Settings, TrackId } from '@/types/game'
@@ -11,6 +11,7 @@ import PodiumModal from '@/components/PodiumModal'
 import RaceHUD from '@/components/RaceHUD'
 import type { GameEngine } from '@/engine/GameEngine'
 import { SoundEngine } from '@/engine/SoundEngine'
+import { GamepadInput } from '@/engine/GamepadInput'
 
 const CharacterSelect3D = dynamic(()=>import('@/components/CharacterSelect3D'), {ssr:false})
 const initialHUD: HUDState = {position:4,lap:1,time:0,speed:0,nitro:1,drift:0,item:null,countdown:3,dots:[],nearby:false,alert:''}
@@ -65,7 +66,7 @@ export default function Home() {
     let instance:GameEngine|null=null
     import('@/engine/GameEngine').then(({GameEngine})=>{
       if(!active||!host.current)return
-      instance=new GameEngine(host.current,character,track,latestSettings.current,setHUD,rows=>{if(active){setResults(rows);setDialog(null);setGame('results')}})
+      instance=new GameEngine(host.current,character,track,latestSettings.current,setHUD,rows=>{if(active){setResults(rows);setDialog(null);setGame('results')}},()=>setDialog(d=>d==='pause'?null:'pause'))
       engine.current=instance
       setLoading(false)
     }).catch(reason=>{
@@ -82,9 +83,28 @@ export default function Home() {
     return ()=>{window.removeEventListener('keydown',pause);document.removeEventListener('visibilitychange',hidden)}
   },[game,dialog])
   const choose=(delta:number)=>setCharacter(DRIVER_IDS[(idx+4+delta)%4])
-  const start=()=>{
+  const start=useCallback(()=>{
     SoundEngine.prime();setLoading(true);setDialog(null);setHUD(initialHUD);setRun(n=>n+1);setGame('racing')
-  }
+  },[])
+  useEffect(()=>{
+    if(game==='racing'||dialog)return
+    const reader=new GamepadInput()
+    let frame=0
+    const poll=()=>{
+      frame=requestAnimationFrame(poll)
+      const pressed=reader.poll()?.pressed
+      if(document.hidden||!pressed?.size)return
+      if(pressed.has('confirm')||pressed.has('pause')){start();return}
+      if(game==='results'){if(pressed.has('back'))setGame('garage');return}
+      const dx=Number(pressed.has('right'))-Number(pressed.has('left'))
+      const dy=Number(pressed.has('down'))-Number(pressed.has('up'))
+      if(dx)setCharacter(id=>DRIVER_IDS[(DRIVER_IDS.indexOf(id)+dx+DRIVER_IDS.length)%DRIVER_IDS.length])
+      if(dy)setTrack(id=>TRACK_IDS[(TRACK_IDS.indexOf(id)+dy+TRACK_IDS.length)%TRACK_IDS.length])
+      if(pressed.has('camera'))setDialog('controls')
+    }
+    frame=requestAnimationFrame(poll)
+    return ()=>cancelAnimationFrame(frame)
+  },[game,dialog,start])
   const garage=()=>{setDialog(null);setGame('garage')}
   const mute=()=>setSettings(s=>({...s,muted:!s.muted}))
   return <>
