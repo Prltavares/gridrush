@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { CharacterId } from "../types/game";
+import type { CharacterId, RaceDifficulty } from "../types/game";
 import { baseTopSpeed, type DriveInput, type PhysicsEngine, type RacerData } from "./PhysicsEngine";
 
 const styles: Record<CharacterId, { pace: number; line: number; caution: number }> = {
@@ -23,14 +23,15 @@ export class AIBotController {
   private feedForward = 0;
   private crossingJump = false;
 
-  constructor(private readonly id: CharacterId) {}
+  constructor(private readonly id: CharacterId, private readonly difficulty: RaceDifficulty = 'normal') {}
 
   update(r: RacerData, world: PhysicsEngine, player: RacerData, dt: number, time: number, rubberBand: boolean): DriveInput {
     const style = styles[this.id];
     this.nextDecision -= dt;
     this.nitroRun = Math.max(0, this.nitroRun - dt);
     if (this.nextDecision <= 0) {
-      this.nextDecision = 0.09 + r.gridSlot * 0.009;
+      const reactionScale = this.difficulty === 'hard' ? 0.72 : this.difficulty === 'easy' ? 1.3 : 1;
+      this.nextDecision = (0.09 + r.gridSlot * 0.009) * reactionScale;
       const { course } = world;
       const look = 7 + Math.max(0, r.speed) * 0.48;
       const middle = THREE.MathUtils.euclideanModulo(r.t + look / course.length, 1);
@@ -94,13 +95,15 @@ export class AIBotController {
         (r.item === "turbo" && !this.preparingDrift && r.speed > 13);
       if (item) this.nextItem = time + 0.95;
     }
-    const gapAdjustment = rubberBand ? 0.075 * Math.tanh((player.distance - r.distance) / 43) : 0;
+    const paceBonus = this.difficulty === 'hard' ? 0.12 : this.difficulty === 'easy' ? -0.12 : 0;
+    const rubberBandStrength = this.difficulty === 'hard' ? 0.14 : this.difficulty === 'easy' ? 0.04 : 0.075;
+    const gapAdjustment = rubberBand ? rubberBandStrength * Math.tanh((player.distance - r.distance) / 43) : 0;
     return {
       analog, accelerate: r.speed < this.desiredSpeed + 1.5,
       brake: r.speed > this.desiredSpeed + 3.6, left: analog < 0, right: analog > 0,
       drift: this.preparingDrift && Math.abs(analog) > 0.14,
       nitro: this.nitroRun > 0 && !this.preparingDrift && r.nitro > 0.06,
-      item, pace: style.pace + gapAdjustment,
+      item, pace: style.pace + paceBonus + gapAdjustment,
     };
   }
 }

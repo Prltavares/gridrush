@@ -384,20 +384,23 @@ export class PhysicsEngine {
   }
 
   private checkProgress(r: RacerData, previous: number, elapsed: number, dt: number) {
-    const marker = (r.checkpoint + 1) * this.course.length / checkpointCount;
-    if (r.distance < marker || r.height < -0.1 || r.distance <= previous) return;
-    r.checkpoint += 1;
-    if (!this.floorMissing(r.t, 0, this.frameAt(r.t).width)) r.recoveryDistance = marker;
-    if (r.checkpoint % checkpointCount !== 0) return;
-    const crossedAt = elapsed - dt + dt * clamp((marker - previous) / (r.distance - previous), 0, 1);
-    r.laps.push(crossedAt - r.lapStart);
-    r.lapStart = crossedAt;
-    if (r.checkpoint === this.totalLaps * checkpointCount) {
-      r.finishTime = crossedAt; r.boosting = false;
-      this.events.push({ type: "finish", id: r.id });
-    } else {
-      r.lap += 1;
-      this.events.push({ type: "lap", id: r.id });
+    if (r.height < -0.1 || r.distance <= previous) return;
+    while (r.checkpoint < this.totalLaps * checkpointCount) {
+      const marker = (r.checkpoint + 1) * this.course.length / checkpointCount;
+      if (r.distance < marker) break;
+      r.checkpoint += 1;
+      if (!this.floorMissing(r.t, 0, this.frameAt(r.t).width)) r.recoveryDistance = marker;
+      if (r.checkpoint % checkpointCount !== 0) continue;
+      const crossedAt = elapsed - dt + dt * clamp((marker - previous) / (r.distance - previous), 0, 1);
+      r.laps.push(crossedAt - r.lapStart);
+      r.lapStart = crossedAt;
+      if (r.checkpoint >= this.totalLaps * checkpointCount) {
+        r.finishTime = crossedAt; r.boosting = false;
+        this.events.push({ type: "finish", id: r.id });
+      } else {
+        r.lap = Math.floor(r.checkpoint / checkpointCount) + 1;
+        this.events.push({ type: "lap", id: r.id });
+      }
     }
   }
 

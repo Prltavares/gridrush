@@ -4,11 +4,13 @@ export type EngineClass = 50 | 100 | 150
 export type BotCount = 3 | 5 | 7
 export type TrackScale = 100 | 150 | 200
 export type LapCount = 3 | 5 | 7
+export type RaceDifficulty = 'easy' | 'normal' | 'hard'
 export interface RaceOptions {
   engineClass: EngineClass
   botCount: BotCount
   trackScale: TrackScale
   laps: LapCount
+  difficulty: RaceDifficulty
 }
 export type Quality = 'low' | 'medium' | 'high'
 export type GameState = 'garage' | 'racing' | 'results'

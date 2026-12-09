@@ -247,10 +247,11 @@ export function buildTrack(scene: THREE.Scene, id: TrackId, course: Course, qual
       }
       for (let j = 0; j < 3; j++) batch(rock, coconuts, top.clone().add(vec(Math.cos(a + j * 2) * 0.39, -0.3, Math.sin(a + j * 2) * 0.39)), vec(0.35, 0.45, 0.36));
     }
-    for (let i = 0; i < (quality === 'low' ? 44 : 76); i++) {
-      const f = course.frame((i + rng() * 0.5) / (quality === 'low' ? 44 : 76));
-      const p = onRoad(f, (i % 2 ? -1 : 1) * (f.width + 6 + rng() * 15)); p.y = -2.76;
-      if (clearOfRoad(p, 14)) palm(p, 8.8 + rng() * 5.2);
+    const palmCount = quality === 'low' ? 28 : 48;
+    for (let i = 0; i < palmCount; i++) {
+      const f = course.frame((i + rng() * 0.5) / palmCount);
+      const p = onRoad(f, (i % 2 ? -1 : 1) * (f.width + 15 + rng() * 18)); p.y = -2.76;
+      if (clearOfRoad(p, f.width + 12)) palm(p, 8.8 + rng() * 5.2);
     }
     for (let i = 0; i < 45; i++) {
       const f = course.frame((i + 0.1) / 45), s = i % 2 ? -1 : 1;
@@ -277,7 +278,7 @@ export function buildTrack(scene: THREE.Scene, id: TrackId, course: Course, qual
     const loopMaterial = matte('#ffe9c7', { map: map('dirt', 6, 1) });
     const loopStripe = holdG(new THREE.TorusGeometry(9.8, 0.3, 5, 72));
     for (const [t, s] of [[0.105, -1], [0.76, 1]]) {
-      const f = course.frame(t), p = onRoad(f, s * (f.width + 18.5)); p.y = 7.8;
+      const f = course.frame(t), p = onRoad(f, s * (f.width + 30)); p.y = 7.8;
       batch(loop, loopMaterial, p, vec(1, 1, 1), yaw(f) + s * 0.34);
       batch(loopStripe, foliage, p.clone().addScaledVector(f.forward, -1.38), vec(1.07, 1.07, 1), yaw(f) + s * 0.34, '#6dac54');
     }

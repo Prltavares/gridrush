@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
 import { ArrowRight, ArrowUpRight, Box, Check, Download, ChevronLeft, ChevronRight, Flag, Gamepad2, Gauge, Keyboard, Layers3, LoaderCircle, Route, Settings2, UsersRound, Volume2, VolumeX, Zap } from 'lucide-react'
-import type { BotCount, CharacterId, EngineClass, GameState, HUDState, LapCount, RaceOptions, RaceResult, Settings, TrackId, TrackScale } from '@/types/game'
+import type { BotCount, CharacterId, EngineClass, GameState, HUDState, LapCount, RaceDifficulty, RaceOptions, RaceResult, Settings, TrackId, TrackScale } from '@/types/game'
 import { DEFAULT_RACE_OPTIONS, DEFAULT_SETTINGS, DRIVERS, DRIVER_IDS, TRACKS, TRACK_IDS } from '@/data/game'
 import { DriverPortrait } from '@/components/CharacterSelect3D'
 import { TrackArt } from '@/components/TrackArt'
@@ -32,6 +32,7 @@ function mergeRaceOptions(data: Partial<RaceOptions>): RaceOptions {
     botCount: [3,5,7].includes(data.botCount as number) ? data.botCount as BotCount : DEFAULT_RACE_OPTIONS.botCount,
     trackScale: [100,150,200].includes(data.trackScale as number) ? data.trackScale as TrackScale : DEFAULT_RACE_OPTIONS.trackScale,
     laps: [3,5,7].includes(data.laps as number) ? data.laps as LapCount : DEFAULT_RACE_OPTIONS.laps,
+    difficulty: ['easy','normal','hard'].includes(data.difficulty as string) ? data.difficulty as RaceDifficulty : DEFAULT_RACE_OPTIONS.difficulty,
   }
 }
 function Brand() {
@@ -147,6 +148,7 @@ export default function Home() {
             <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Bots<select aria-label="Quantidade de bots" value={raceOptions.botCount} onChange={e=>setRaceOptions(o=>({...o,botCount:Number(e.target.value) as BotCount}))}><option value={3}>3 bots</option><option value={5}>5 bots</option><option value={7}>7 bots</option></select></label>
             <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Tamanho do mapa<select aria-label="Tamanho do mapa" value={raceOptions.trackScale} onChange={e=>setRaceOptions(o=>({...o,trackScale:Number(e.target.value) as TrackScale}))}><option value={100}>Normal</option><option value={150}>Grande · 150%</option><option value={200}>Enorme · 200%</option></select></label>
             <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Voltas<select aria-label="Quantidade de voltas" value={raceOptions.laps} onChange={e=>setRaceOptions(o=>({...o,laps:Number(e.target.value) as LapCount}))}><option value={3}>3 voltas</option><option value={5}>5 voltas</option><option value={7}>7 voltas</option></select></label>
+            <label style={{display:'grid',gridColumn:'1 / -1',gap:5,fontSize:12,color:'#bdc1c8'}}>Dificuldade dos rivais<select aria-label="Dificuldade dos rivais" value={raceOptions.difficulty} onChange={e=>setRaceOptions(o=>({...o,difficulty:e.target.value as RaceDifficulty}))}><option value="easy">Fácil</option><option value="normal">Normal</option><option value="hard">Difícil</option></select></label>
           </div>
           <button className="launch" onClick={start}><Flag size={19} fill="currentColor"/><span>Iniciar corrida</span><ArrowRight size={22}/></button>
         </aside></div>

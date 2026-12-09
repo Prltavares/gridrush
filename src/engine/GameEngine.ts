@@ -115,7 +115,7 @@ export class GameEngine {
   constructor(
     private readonly host: HTMLElement, character: CharacterId, track: TrackId, private settings: Settings,
     private readonly onHUD: (hud: HUDState) => void, private readonly onFinish: (result: RaceResult[]) => void,
-    private readonly onPauseToggle?: () => void, private readonly raceOptions: RaceOptions = { engineClass: 100, botCount: 3, trackScale: 100, laps: 3 },
+    private readonly onPauseToggle?: () => void, private readonly raceOptions: RaceOptions = { engineClass: 100, botCount: 3, trackScale: 100, laps: 3, difficulty: 'normal' },
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== "low", powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -148,7 +148,7 @@ export class GameEngine {
       shield.scale.set(1.92, 1.65, 2.22);
       this.scene.add(car.root, shield, beam);
       this.visuals.set(id, { car, shield, beam });
-      if (id !== character) this.bots.set(id, new AIBotController(id));
+      if (id !== character) this.bots.set(id, new AIBotController(id, raceOptions.difficulty));
     }
     this.sound.setSettings(settings);
     this.sound.start();

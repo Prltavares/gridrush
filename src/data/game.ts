@@ -28,7 +28,7 @@ export const TRACKS = {
   caldera: { name: 'Caldera Magma', full: 'Caldera Magma & Canyon', place: 'Magma Canyon', difficulty: 'Difícil', color: '#ff8c58' }
 } as const
 export const DEFAULT_SETTINGS: Settings = { quality: 'medium', volume: 0.65, music: true, muted: false, rubberBand: true }
-export const DEFAULT_RACE_OPTIONS: RaceOptions = { engineClass: 100, botCount: 5, trackScale: 100, laps: 3 }
+export const DEFAULT_RACE_OPTIONS: RaceOptions = { engineClass: 100, botCount: 5, trackScale: 100, laps: 3, difficulty: 'hard' }
 export function formatTime(seconds: number) {
   const ms = Math.max(0, Math.floor(seconds * 1000))
   return Math.floor(ms / 60000).toString().padStart(2, '0') + ':' + Math.floor(ms % 60000 / 1000).toString().padStart(2, '0') + '.' + (ms % 1000).toString().padStart(3, '0')
