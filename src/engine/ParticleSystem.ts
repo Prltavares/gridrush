@@ -9,7 +9,8 @@ interface Particle extends ParticleConfig {
   yaw: number
 }
 const traits: Record<CharacterId, [Shape, number]> = {
-  sonic: ['ring', 0x5affff], knuckles: ['voxel', 0xc85638], steve: ['voxel', 0xffb238], kick: ['star', 0xffef8c]
+  sonic: ['ring', 0x5affff], knuckles: ['voxel', 0xc85638], steve: ['voxel', 0xffb238], kick: ['star', 0xffef8c],
+  luma: ['star', 0x69e6e2], brasa: ['spark', 0xff7548], pixel: ['voxel', 0x9bda63], volt: ['bolt', 0xd88cff]
 }
 function profile(points: number[][]) {
   const shape = new THREE.Shape()
@@ -21,7 +22,7 @@ export class ParticleSystem {
   private buckets = new Map<Shape, { mesh: THREE.InstancedMesh, slots: Particle[], cursor: number }>()
   private transform = new THREE.Object3D()
   private color = new THREE.Color()
-  private elapsed: Record<CharacterId, number> = { sonic: 0, knuckles: 0, steve: 0, kick: 0 }
+  private elapsed: Record<CharacterId, number> = { sonic: 0, knuckles: 0, steve: 0, kick: 0, luma: 0, brasa: 0, pixel: 0, volt: 0 }
   constructor(private scene: THREE.Scene, quality: Quality) {
     const star = Array.from({ length: 10 }, (_, i) => {
       const a = i * Math.PI / 5

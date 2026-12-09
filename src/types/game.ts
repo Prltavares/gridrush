@@ -1,5 +1,15 @@
-export type CharacterId = 'sonic' | 'knuckles' | 'steve' | 'kick'
+export type CharacterId = 'sonic' | 'knuckles' | 'steve' | 'kick' | 'luma' | 'brasa' | 'pixel' | 'volt'
 export type TrackId = 'valley' | 'metro' | 'caldera'
+export type EngineClass = 50 | 100 | 150
+export type BotCount = 3 | 5 | 7
+export type TrackScale = 100 | 150 | 200
+export type LapCount = 3 | 5 | 7
+export interface RaceOptions {
+  engineClass: EngineClass
+  botCount: BotCount
+  trackScale: TrackScale
+  laps: LapCount
+}
 export type Quality = 'low' | 'medium' | 'high'
 export type GameState = 'garage' | 'racing' | 'results'
 export type CameraMode = 'chase' | 'hood' | 'wide'
@@ -22,7 +32,9 @@ export interface InputState {
 }
 export interface HUDState {
   position: number
+  racerCount: number
   lap: number
+  totalLaps: number
   time: number
   speed: number
   nitro: number

@@ -1,9 +1,9 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
-import { ArrowRight, ArrowUpRight, Box, Check, ChevronLeft, ChevronRight, Flag, Gamepad2, Gauge, Keyboard, Layers3, LoaderCircle, Route, Settings2, UsersRound, Volume2, VolumeX, Zap } from 'lucide-react'
-import type { CharacterId, GameState, HUDState, RaceResult, Settings, TrackId } from '@/types/game'
-import { DEFAULT_SETTINGS, DRIVERS, DRIVER_IDS, TRACKS, TRACK_IDS } from '@/data/game'
+import { ArrowRight, ArrowUpRight, Box, Check, Download, ChevronLeft, ChevronRight, Flag, Gamepad2, Gauge, Keyboard, Layers3, LoaderCircle, Route, Settings2, UsersRound, Volume2, VolumeX, Zap } from 'lucide-react'
+import type { BotCount, CharacterId, EngineClass, GameState, HUDState, LapCount, RaceOptions, RaceResult, Settings, TrackId, TrackScale } from '@/types/game'
+import { DEFAULT_RACE_OPTIONS, DEFAULT_SETTINGS, DRIVERS, DRIVER_IDS, TRACKS, TRACK_IDS } from '@/data/game'
 import { DriverPortrait } from '@/components/CharacterSelect3D'
 import { TrackArt } from '@/components/TrackArt'
 import GameDialog, { type DialogType } from '@/components/GameDialog'
@@ -14,7 +14,7 @@ import { SoundEngine } from '@/engine/SoundEngine'
 import { GamepadInput } from '@/engine/GamepadInput'
 
 const CharacterSelect3D = dynamic(()=>import('@/components/CharacterSelect3D'), {ssr:false})
-const initialHUD: HUDState = {position:4,lap:1,time:0,speed:0,nitro:1,drift:0,item:null,countdown:3,dots:[],nearby:false,alert:''}
+const initialHUD: HUDState = {position:4,racerCount:4,lap:1,totalLaps:3,time:0,speed:0,nitro:1,drift:0,item:null,countdown:3,dots:[],nearby:false,alert:''}
 const statNames = ['Velocidade','Aceleração','Drift','Peso','Off-road']
 const storageKey = 'gridrush.garage.v1'
 function mergeStored(data: Partial<Settings>): Settings {
@@ -26,6 +26,14 @@ function mergeStored(data: Partial<Settings>): Settings {
     rubberBand: typeof data.rubberBand==='boolean'?data.rubberBand:DEFAULT_SETTINGS.rubberBand
   }
 }
+function mergeRaceOptions(data: Partial<RaceOptions>): RaceOptions {
+  return {
+    engineClass: [50,100,150].includes(data.engineClass as number) ? data.engineClass as EngineClass : DEFAULT_RACE_OPTIONS.engineClass,
+    botCount: [3,5,7].includes(data.botCount as number) ? data.botCount as BotCount : DEFAULT_RACE_OPTIONS.botCount,
+    trackScale: [100,150,200].includes(data.trackScale as number) ? data.trackScale as TrackScale : DEFAULT_RACE_OPTIONS.trackScale,
+    laps: [3,5,7].includes(data.laps as number) ? data.laps as LapCount : DEFAULT_RACE_OPTIONS.laps,
+  }
+}
 function Brand() {
   return <span className="brand"><svg viewBox="0 0 53 37" aria-hidden="true"><path d="M16 3h11L12 33H1zm16 0h20l-4 8H32l-7 14h9l3-6h-8l4-7h18L40 33H12.5z" fill="currentColor"/></svg><b>GRID<span>RUSH</span></b></span>
 }
@@ -33,7 +41,9 @@ export default function Home() {
   const [character,setCharacter]=useState<CharacterId>('sonic')
   const [track,setTrack]=useState<TrackId>('valley')
   const [settings,setSettings]=useState(DEFAULT_SETTINGS)
+  const [raceOptions,setRaceOptions]=useState(DEFAULT_RACE_OPTIONS)
   const [ready,setReady]=useState(false)
+  const [desktop,setDesktop]=useState(false)
   const [game,setGame]=useState<GameState>('garage')
   const [dialog,setDialog]=useState<DialogType|null>(null)
   const [results,setResults]=useState<RaceResult[]>([])
@@ -49,8 +59,9 @@ export default function Home() {
     const restore=requestAnimationFrame(()=>{
     try {
       const raw=localStorage.getItem(storageKey)
-      if(raw){const s=JSON.parse(raw); if(DRIVER_IDS.includes(s.character))setCharacter(s.character);if(TRACK_IDS.includes(s.track))setTrack(s.track);if(s.settings)setSettings(mergeStored(s.settings))}
+      if(raw){const s=JSON.parse(raw); if(DRIVER_IDS.includes(s.character))setCharacter(s.character);if(TRACK_IDS.includes(s.track))setTrack(s.track);if(s.settings)setSettings(mergeStored(s.settings));if(s.raceOptions)setRaceOptions(mergeRaceOptions(s.raceOptions))}
     } catch {}
+    setDesktop(window.location.protocol === 'gridrush:')
     setReady(true)
     })
     return ()=>cancelAnimationFrame(restore)
@@ -58,22 +69,22 @@ export default function Home() {
   useEffect(()=>{
     latestSettings.current=settings
     engine.current?.setSettings(settings)
-    if(ready)try{localStorage.setItem(storageKey,JSON.stringify({settings,character,track}))}catch{}
-  },[settings,character,track,ready])
+    if(ready)try{localStorage.setItem(storageKey,JSON.stringify({settings,character,track,raceOptions}))}catch{}
+  },[settings,character,track,raceOptions,ready])
   useEffect(()=>{
     if(game!=='racing')return
     let active=true
     let instance:GameEngine|null=null
     import('@/engine/GameEngine').then(({GameEngine})=>{
       if(!active||!host.current)return
-      instance=new GameEngine(host.current,character,track,latestSettings.current,setHUD,rows=>{if(active){setResults(rows);setDialog(null);setGame('results')}},()=>setDialog(d=>d==='pause'?null:'pause'))
+      instance=new GameEngine(host.current,character,track,latestSettings.current,setHUD,rows=>{if(active){setResults(rows);setDialog(null);setGame('results')}},()=>setDialog(d=>d==='pause'?null:'pause'),raceOptions)
       engine.current=instance
       setLoading(false)
     }).catch(reason=>{
       if(active){console.error(reason);setError('O navegador não conseguiu abrir a cena 3D. Verifique se a aceleração gráfica está ativa e tente novamente.');setGame('garage');setDialog('garageError');setLoading(false)}
     })
     return ()=>{active=false;instance?.destroy();engine.current=null}
-  },[game,character,track,run])
+  },[game,character,track,run,raceOptions])
   useEffect(()=>{
     engine.current?.setPaused(dialog==='pause')
     if(game!=='racing')return
@@ -82,7 +93,7 @@ export default function Home() {
     window.addEventListener('keydown',pause);document.addEventListener('visibilitychange',hidden)
     return ()=>{window.removeEventListener('keydown',pause);document.removeEventListener('visibilitychange',hidden)}
   },[game,dialog])
-  const choose=(delta:number)=>setCharacter(DRIVER_IDS[(idx+4+delta)%4])
+  const choose=(delta:number)=>setCharacter(DRIVER_IDS[(idx+DRIVER_IDS.length+delta)%DRIVER_IDS.length])
   const start=useCallback(()=>{
     SoundEngine.prime();setLoading(true);setDialog(null);setHUD(initialHUD);setRun(n=>n+1);setGame('racing')
   },[])
@@ -114,11 +125,11 @@ export default function Home() {
         <div className="header-actions"><button onClick={mute} className="icon-button audio-button" aria-label={settings.muted?'Ativar áudio':'Silenciar áudio'} title={settings.muted?'Ativar áudio':'Silenciar áudio'}>{settings.muted?<VolumeX/>:<Volume2/>}</button><i/><button className="settings-button" aria-label="Configurações" onClick={()=>setDialog('settings')}><Settings2/><span>Ajustes</span></button></div>
       </div></header>
       <main id="garagem" className="garage-main">
-        <div className="intro"><div><div className="eyebrow"><i/> MODO ARCADE</div><h1>Grid de largada<span>.</span></h1></div><div className="race-meta"><span><UsersRound size={15}/> 4 pilotos</span><i/><span><Flag size={15}/> 3 voltas</span></div></div>
+        <div className="intro"><div><div className="eyebrow"><i/> MODO ARCADE</div><h1>Grid de largada<span>.</span></h1></div><div className="race-meta"><span><UsersRound size={15}/> {raceOptions.botCount+1} pilotos</span><i/><span><Flag size={15}/> {raceOptions.laps} voltas</span></div></div>
         <div className="garage-layout"><div className="driver-column">
           <section className="hero-panel" aria-label={'Visualização 3D de '+driver.name} style={{'--driver':driver.color} as CSSProperties}>
             <div className="stage-grid"/><div className="hero-hatch"/><div className="hero-stage"><CharacterSelect3D character={character}/></div>
-            <div className="hero-caption"><div className="hero-code"><span/> PILOTO {String(idx+1).padStart(2,'0')} <i>/</i> 04</div><h2 className={driver.name.length>10?'long-name':''}>{driver.name}</h2><div className="vehicle"><span/>{driver.car}</div></div>
+            <div className="hero-caption"><div className="hero-code"><span/> PILOTO {String(idx+1).padStart(2,'0')} <i>/</i> {String(DRIVER_IDS.length).padStart(2,'0')}</div><h2 className={driver.name.length>10?'long-name':''}>{driver.name}</h2><div className="vehicle"><span/>{driver.car}</div></div>
             <div className="live-label"><Box size={12}/> SHOWROOM 3D</div>
             <div className="hero-base"><div className="hero-class"><Gauge size={13}/>{driver.role}</div><div className="hero-nav"><button aria-label="Piloto anterior" onClick={()=>choose(-1)}><ChevronLeft/></button><button aria-label="Próximo piloto" onClick={()=>choose(1)}><ChevronRight/></button></div></div>
           </section>
@@ -131,14 +142,20 @@ export default function Home() {
             <TrackArt id={id}/><span className="track-shade"/><span className="track-content"><span className="track-number">CIRCUITO 0{i+1}</span><strong>{TRACKS[id].name}</strong><span className={'difficulty difficulty-'+id}><i/><i/><i/>{TRACKS[id].difficulty}</span></span>
             <i className="track-check">{track===id&&<Check size={12} strokeWidth={3.5}/>}</i>
           </button>)}</div>
+          <div className="race-options" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10,margin:'18px 0'}}>
+            <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Cilindrada<select aria-label="Cilindrada" value={raceOptions.engineClass} onChange={e=>setRaceOptions(o=>({...o,engineClass:Number(e.target.value) as EngineClass}))}><option value={50}>50 cc</option><option value={100}>100 cc</option><option value={150}>150 cc</option></select></label>
+            <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Bots<select aria-label="Quantidade de bots" value={raceOptions.botCount} onChange={e=>setRaceOptions(o=>({...o,botCount:Number(e.target.value) as BotCount}))}><option value={3}>3 bots</option><option value={5}>5 bots</option><option value={7}>7 bots</option></select></label>
+            <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Tamanho do mapa<select aria-label="Tamanho do mapa" value={raceOptions.trackScale} onChange={e=>setRaceOptions(o=>({...o,trackScale:Number(e.target.value) as TrackScale}))}><option value={100}>Normal</option><option value={150}>Grande · 150%</option><option value={200}>Enorme · 200%</option></select></label>
+            <label style={{display:'grid',gap:5,fontSize:12,color:'#bdc1c8'}}>Voltas<select aria-label="Quantidade de voltas" value={raceOptions.laps} onChange={e=>setRaceOptions(o=>({...o,laps:Number(e.target.value) as LapCount}))}><option value={3}>3 voltas</option><option value={5}>5 voltas</option><option value={7}>7 voltas</option></select></label>
+          </div>
           <button className="launch" onClick={start}><Flag size={19} fill="currentColor"/><span>Iniciar corrida</span><ArrowRight size={22}/></button>
         </aside></div>
         <section className="telemetry"><div className="performance"><div className="section-heading"><div><Gauge/><h2>Desempenho</h2></div></div>
           <div className="stats">{driver.stats.map((v,i)=><div className="stat" key={i}><div><span>{statNames[i]}</span><b>{v}<small>/10</small></b></div><div className="stat-bar">{Array.from({length:10},(_,j)=><i key={j} className={j<v?'filled':''}/>)}</div></div>)}</div>
         </div><div className="passive"><div className="passive-icon"><Zap size={19}/></div><div><small>HABILIDADE PASSIVA</small><h3>{driver.passive}</h3><p>{driver.description}</p></div></div></section>
-        <footer className="garage-footer"><span><Keyboard size={15}/> <kbd>W A S D</kbd> Direção <i/> <kbd>Shift</kbd> Nitro <i/> <kbd>Espaço</kbd> Drift</span><button onClick={()=>setDialog('controls')}>Ver controles <ArrowUpRight size={13}/></button></footer>
+        <footer className="garage-footer"><span><Keyboard size={15}/> <kbd>W A S D</kbd> Direção <i/> <kbd>Shift</kbd> Nitro <i/> <kbd>Espaço</kbd> Drift</span><div className="footer-links">{!desktop && <a href="https://github.com/Prltavares/gridrush/releases/latest/download/Gridrush-Setup-x64.exe"><Download size={14}/> Baixar para Windows</a>}<button onClick={()=>setDialog('controls')}>Ver controles <ArrowUpRight size={13}/></button></div></footer>
       </main></div>:game==='racing'?<main className="race-screen"><div ref={host} className="race-canvas"/>
-        <RaceHUD hud={hud} track={track} player={character} onPause={()=>setDialog('pause')} onCamera={()=>engine.current?.cycleCamera()} onAction={(k,v)=>engine.current?.setAction(k,v)}/>
+        <RaceHUD hud={hud} track={track} trackScale={raceOptions.trackScale} player={character} onPause={()=>setDialog('pause')} onCamera={()=>engine.current?.cycleCamera()} onAction={(k,v)=>engine.current?.setAction(k,v)}/>
         {loading&&<div className="loading-screen"><LoaderCircle className="spin"/> Preparando circuito…</div>}
       </main>:<PodiumModal results={results} player={character} onRestart={start} onGarage={garage}/>}
     {dialog&&<GameDialog type={dialog} settings={settings} error={error} onClose={()=>setDialog(null)} onSetting={setSettings} onGarage={garage} onRestart={start}/>}

@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { buildCharacter, disposeModel } from '../engine/CharacterBuilder';
 import type { CharacterId } from '../types/game';
 
-const names: Record<CharacterId, string> = { sonic:'Sonic', knuckles:'Knuckles', steve:'Steve', kick:'Kick Buttowski' };
+const names: Record<CharacterId, string> = { sonic:'Sonic', knuckles:'Knuckles', steve:'Steve', kick:'Kick Buttowski', luma:'Luma', brasa:'Brasa', pixel:'Pixel', volt:'Volt' };
 
 function AnimalPortrait({knuckles}:{knuckles:boolean}) {
   const color=knuckles ? '#df3947' : '#3076f2', shadow=knuckles ? '#891e38' : '#173b99';
@@ -39,6 +39,10 @@ function PortraitArt({character}:{character:CharacterId}) {
     <path fill="#a16a52" d="M67 54L78 50V56L67 60Z"/><path fill="#694437" d="M56 62L63 59V63L82 57V53L90 50V65L56 77Z"/>
     <path fill="#a77057" d="M65 66L79 61V65L65 70Z"/><path fill="#b77b60" d="M22 46L28 48V55L22 53Z"/>
   </g>;
+  if(character==='luma')return <g strokeLinejoin="round"><circle cx="55" cy="43" r="37" fill="#69e6e2"/><path d="M24 43Q28 9 57 8Q85 12 88 43L80 67H31Z" fill="#d9fff4"/><path d="M29 43Q54 31 82 43L77 57H34Z" fill="#24435a"/><circle cx="55" cy="18" r="6" fill="#ffe47c"/><path d="M25 67Q55 52 85 67L96 88H14Z" fill="#28b7b7"/></g>;
+  if(character==='brasa')return <g strokeLinejoin="round"><path d="M17 49Q8 23 31 13L38 2L50 15L62 3L69 18Q96 17 96 48L85 72H27Z" fill="#e45b36"/><path d="M29 45Q55 33 82 45L76 59H35Z" fill="#332c32"/><path d="M29 64L55 52L80 64L95 88H15Z" fill="#d54d34"/><path d="M39 28L48 35L39 39ZM65 35L74 28L73 39Z" fill="#ffbd58"/></g>;
+  if(character==='pixel')return <g strokeLinejoin="round"><path d="M19 18H89V69H19Z" fill="#d9a77a"/><path d="M14 12H97V30H14Z" fill="#354c4d"/><path d="M29 39H44V52H29ZM65 39H80V52H65Z" fill="#d8eb84"/><path d="M42 59H68V66H42Z" fill="#354c4d"/><path d="M24 69H86L98 89H12Z" fill="#6fae48"/></g>;
+  if(character==='volt')return <g strokeLinejoin="round"><path d="M20 43Q20 9 55 6Q90 9 90 43L83 67H27Z" fill="#66eee7"/><path d="M28 34Q54 25 82 35L77 53H33Z" fill="#282c4a"/><path d="M27 67L55 57L84 67L96 89H13Z" fill="#994ac0"/><path d="M30 19L22 5L43 14ZM80 19L88 5L67 14Z" fill="#e8bc9c"/></g>;
   return <g>
     <path d="M24 88Q25 66 47 62L71 62Q89 70 92 88Z" fill="#dddcd3"/><path d="M50 68L64 68L77 89H61Z" fill="#d42738"/>
     <path d="M21 43Q20 11 48 5Q76 -1 95 20Q105 34 101 54Q98 66 87 72L61 78L37 70Q24 62 21 43Z" fill="#a6afbc"/>
@@ -58,8 +62,8 @@ export function DriverPortrait({character}:{character:CharacterId}) {
 }
 
 function FallbackKart({character}:{character:CharacterId}) {
-  const main={sonic:'#2465fb',knuckles:'#ee3b4d',steve:'#80929e',kick:'#e9edf4'}[character];
-  const dark={sonic:'#12348c',knuckles:'#891e32',steve:'#444c56',kick:'#707c8c'}[character];
+  const main={sonic:'#2465fb',knuckles:'#ee3b4d',steve:'#80929e',kick:'#e9edf4',luma:'#28b7b7',brasa:'#e45b36',pixel:'#78b94b',volt:'#a85ad1'}[character];
+  const dark={sonic:'#12348c',knuckles:'#891e32',steve:'#444c56',kick:'#707c8c',luma:'#173b4c',brasa:'#332c32',pixel:'#343f3b',volt:'#26253b'}[character];
   return <svg aria-hidden="true" viewBox="0 0 620 350" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}>
     <ellipse cx="313" cy="254" rx="218" ry="46" fill="#071020" stroke="#548e99" strokeWidth="1.4"/>
     <ellipse cx="314" cy="260" rx="189" ry="34" fill="#0d1c2e" stroke="#345463" strokeDasharray="17 8"/>

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DRIVER_IDS } from "../data/game";
-import type { CameraMode, CharacterId, HUDState, InputState, RaceResult, Settings, TrackId } from "../types/game";
+import type { CameraMode, CharacterId, HUDState, InputState, RaceOptions, RaceResult, Settings, TrackId } from "../types/game";
 import { AIBotController } from "./AIBotController";
 import { buildCharacter, disposeModel } from "./CharacterBuilder";
 import { ParticleSystem } from "./ParticleSystem";
@@ -115,7 +115,7 @@ export class GameEngine {
   constructor(
     private readonly host: HTMLElement, character: CharacterId, track: TrackId, private settings: Settings,
     private readonly onHUD: (hud: HUDState) => void, private readonly onFinish: (result: RaceResult[]) => void,
-    private readonly onPauseToggle?: () => void,
+    private readonly onPauseToggle?: () => void, private readonly raceOptions: RaceOptions = { engineClass: 100, botCount: 3, trackScale: 100, laps: 3 },
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== "low", powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -127,9 +127,9 @@ export class GameEngine {
     canvas.setAttribute("aria-label", "Circuito de corrida 3D");
     this.host.appendChild(canvas);
 
-    this.course = createCourse(track);
-    const ids = DRIVER_IDS.filter(id => id !== character).concat(character);
-    this.physics = new PhysicsEngine(this.course, track, ids);
+    this.course = createCourse(track, raceOptions.trackScale / 100);
+    const ids = DRIVER_IDS.filter(id => id !== character).slice(0, raceOptions.botCount).concat(character);
+    this.physics = new PhysicsEngine(this.course, track, ids, raceOptions.engineClass, raceOptions.laps);
     this.player = this.physics.racers[ids.indexOf(character)];
     const palette = lightPalette[track];
     this.scene.add(new THREE.HemisphereLight(palette.sky, palette.ground, track === "metro" ? 1.72 : 1.6));
@@ -441,7 +441,7 @@ export class GameEngine {
   private sendHUD() {
     const r = this.player;
     this.onHUD({
-      position: this.physics.standings.indexOf(r) + 1, lap: r.lap, time: r.finishTime ?? this.elapsed,
+      position: this.physics.standings.indexOf(r) + 1, racerCount: this.physics.racers.length, lap: r.lap, totalLaps: this.physics.totalLaps, time: r.finishTime ?? this.elapsed,
       speed: Math.round(Math.abs(r.speed) * 3.6), nitro: r.nitro, drift: r.charge,
       item: r.roulette > 0 ? "roulette" : r.item, countdown: this.countdown(),
       dots: this.physics.racers.map(v => ({ id: v.id, t: v.t, lane: v.lane })),
@@ -505,7 +505,7 @@ export class GameEngine {
     this.trackScene.update(this.sceneTime, count <= 0 ? 4 : 4 - count);
     if (this.postFinishClock === 0) this.updateVisuals(Math.min(dt, 0.05));
     this.updateCamera(Math.min(dt, 0.05));
-    this.sound.update(Math.min(1.3, Math.abs(this.player.speed) / baseTopSpeed(this.player.id)), this.player.drifting, this.player.boosting, dt);
+    this.sound.update(Math.min(1.3, Math.abs(this.player.speed) / baseTopSpeed(this.player.id, this.physics.engineClass)), this.player.drifting, this.player.boosting, dt);
     this.hudAge += dt;
     if (this.hudAge >= 1 / 14) { this.sendHUD(); this.hudAge = 0; }
     this.renderer.render(this.scene, this.camera);

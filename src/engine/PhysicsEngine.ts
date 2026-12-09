@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DRIVERS } from "../data/game";
-import type { CharacterId, InputState, ItemType, TrackId } from "../types/game";
+import type { CharacterId, EngineClass, InputState, ItemType, LapCount, TrackId } from "../types/game";
 import type { Course } from "./trackData";
 
 export interface VehiclePhysicsState {
@@ -70,8 +70,12 @@ const gravity = 20;
 const checkpointCount = 16;
 const itemPool: ItemType[] = ["turbo", "shield", "emp"];
 
-export function baseTopSpeed(id: CharacterId) {
-  return 32 + DRIVERS[id].stats[0] * 1.65;
+export function engineMultiplier(engineClass: EngineClass) {
+  return engineClass === 50 ? 0.78 : engineClass === 150 ? 1.22 : 1;
+}
+
+export function baseTopSpeed(id: CharacterId, engineClass: EngineClass = 100) {
+  return (32 + DRIVERS[id].stats[0] * 1.65) * engineMultiplier(engineClass);
 }
 
 export class PhysicsEngine {
@@ -83,7 +87,7 @@ export class PhysicsEngine {
   private readonly boxTimers: number[];
   private readonly lastContact = new Map<number, number>();
 
-  constructor(readonly course: Course, readonly track: TrackId, ids: CharacterId[]) {
+  constructor(readonly course: Course, readonly track: TrackId, ids: CharacterId[], readonly engineClass: EngineClass = 100, readonly totalLaps: LapCount = 3) {
     this.frames = Array.from({ length: samples }, (_, i) => course.frame(i / samples));
     this.turns = this.frames.map((f, i) => {
       const ahead = this.frames[(i + 2) % samples].forward;
@@ -228,7 +232,7 @@ export class PhysicsEngine {
     const gripFactor = driftNow && r.id !== "kick" ? 0.94 : 1;
     const limit = baseTopSpeed(r.id) * (1 + r.rings * 0.005) *
       nitroFactor * terrainFactor * gripFactor * (input.pace ?? 1);
-    const acceleration = (9 + stats[1] * 1.1) * (1 - 0.55 * Math.max(0, r.speed) / limit);
+    const acceleration = (9 + stats[1] * 1.1) * engineMultiplier(this.engineClass) * (1 - 0.55 * Math.max(0, r.speed) / limit);
     const throttle = r.boosting ? 1 : input.throttle ?? Number(input.accelerate);
     const brakePressure = input.brakePressure ?? Number(input.brake);
     if (!spinning) r.speed += Math.max(0, acceleration) * throttle * dt;
@@ -388,7 +392,7 @@ export class PhysicsEngine {
     const crossedAt = elapsed - dt + dt * clamp((marker - previous) / (r.distance - previous), 0, 1);
     r.laps.push(crossedAt - r.lapStart);
     r.lapStart = crossedAt;
-    if (r.checkpoint === 3 * checkpointCount) {
+    if (r.checkpoint === this.totalLaps * checkpointCount) {
       r.finishTime = crossedAt; r.boosting = false;
       this.events.push({ type: "finish", id: r.id });
     } else {

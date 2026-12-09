@@ -27,8 +27,8 @@ const knots: Record<TrackId, Knot[]> = {
 
 export const wrapProgress = (t: number) => t - Math.floor(t);
 
-export function createCourse(id: TrackId) {
-  const curve = new THREE.CatmullRomCurve3(knots[id].map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal');
+export function createCourse(id: TrackId, scale = 1) {
+  const curve = new THREE.CatmullRomCurve3(knots[id].map(([x, y, z]) => new THREE.Vector3(x * scale, y, z * scale)), true, 'centripetal');
   curve.arcLengthDivisions = 1800;
   const length = curve.getLength();
   function frame(t: number) {
@@ -44,7 +44,7 @@ export function createCourse(id: TrackId) {
   const pads = id === 'valley' ? ramps.map(({ t, lane }) => ({ t: t - 1.5 / length, lane }))
     : id === 'metro' ? [{ t: 0.021, lane: 0 }, { t: 0.061, lane: 0 }, { t: 0.104, lane: 0 }, { t: 0.63, lane: -2.5 }]
     : ramps.map(({ t }) => ({ t: t - 5 / length, lane: 0 }));
-  const gaps = id === 'caldera' ? ramps.map(({ t }) => ({ start: t + 0.15 / length, end: t + 7.4 / length })) : [];
+  const gaps: { start: number; end: number }[] = [];
   const rings: { t: number; lane: number }[] = [];
   if (id === 'valley') {
     for (const [base, lane] of [[0.052, -2], [0.15, -2.8], [0.332, 2.4], [0.48, -3.1], [0.67, 2.8], [0.805, 0], [0.897, -1.8], [0.949, 2.3]]) {
@@ -52,7 +52,7 @@ export function createCourse(id: TrackId) {
     }
   }
   const boxes = [0.088, 0.29, 0.554, 0.871].flatMap(t => [-3.9, 0, 3.9].map(lane => ({ t, lane })));
-  return { curve, length, frame, ramps, pads, gaps, rings, boxes };
+  return { curve, length, frame, ramps, pads, gaps, rings, boxes, scale };
 }
 
 export type Course = ReturnType<typeof createCourse>;

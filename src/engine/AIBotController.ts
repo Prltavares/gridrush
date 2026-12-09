@@ -7,6 +7,10 @@ const styles: Record<CharacterId, { pace: number; line: number; caution: number 
   knuckles: { pace: 0.93, line: 0.65, caution: 1.03 },
   steve: { pace: 0.92, line: -0.25, caution: 0.98 },
   kick: { pace: 0.95, line: 0.3, caution: 0.86 },
+  luma: { pace: 0.94, line: -0.38, caution: 0.92 },
+  brasa: { pace: 0.92, line: 0.55, caution: 1.04 },
+  pixel: { pace: 0.93, line: -0.12, caution: 0.97 },
+  volt: { pace: 0.95, line: 0.34, caution: 0.89 },
 };
 
 export class AIBotController {
@@ -72,7 +76,7 @@ export class AIBotController {
       this.chosenLane = THREE.MathUtils.clamp(this.chosenLane, -width + 1, width - 1);
       this.feedForward = currentTurn * r.speed * r.speed * (this.preparingDrift ? 0.20 : 0.115);
       const cornerSpeed = Math.sqrt(23 / Math.max(0.004, corner * style.caution));
-      this.desiredSpeed = THREE.MathUtils.clamp(cornerSpeed, this.crossingJump ? 18 : 15, baseTopSpeed(r.id) * 1.28);
+      this.desiredSpeed = THREE.MathUtils.clamp(cornerSpeed, this.crossingJump ? 18 : 15, baseTopSpeed(r.id, world.engineClass) * 1.28);
       this.preparingDrift = !this.crossingJump && r.speed > 15 && corner > (this.preparingDrift ? 0.010 : 0.017);
       if (!this.preparingDrift && r.nitro > (nearbyRival ? 0.42 : 0.68) &&
         corner < 0.012 && r.speed > 19 && this.nitroRun === 0) this.nitroRun = 1.05 + style.pace * 0.35;
